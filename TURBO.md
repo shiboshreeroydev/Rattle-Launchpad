@@ -32,3 +32,7 @@ serial and parallel builds:
 RATTLEC=/path/to/rattlec scripts/build-programs.sh target/programs
 sha256sum target/programs/*.so
 ```
+
+## CI
+
+GitHub Actions is enabled on this fork (2026-12-21). CI runs on every push to `main`.
