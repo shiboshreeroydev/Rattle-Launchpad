@@ -539,10 +539,12 @@ async function showDetailNow(address) {
   if (!curve) return toast("That isn't a v3 launch.", null, true);
   const l = launches.find((x) => x.curve.address.equals(address));
   const config = configs.find((c) => c.address.equals(curve.config));
+  if (!config) return toast("That launch's platform config isn't loaded.", null, true);
   const keys = { ...v3.launchKeys(address), config: config.address };
   // Showing the same launch again (after an action) keeps its verification result.
   const same = open?.curve.address.equals(address);
   open = { curve, config, keys, name: l?.name ?? "?", symbol: l?.symbol ?? "" };
+  const shown = open;
   const c = config;
   $("d-name").textContent = `${open.name} `;
   $("d-avatar").replaceChildren(avatar({ ...open, curve: { mint: keys.mint }, uri: l?.uri ?? "" }));
@@ -575,6 +577,9 @@ async function showDetailNow(address) {
     const pk = v3.poolKeys(keys.mint);
     fresh = v3.decodePool((await conn.getAccountInfo(pk.pool))?.data, pk.pool);
   }
+  // The dialog may have closed (open = null) or switched launch while the
+  // pool loaded: don't refresh, quote, or reopen for a launch no longer shown.
+  if (open !== shown) return;
   pool = fresh;
   if (pool) {
     // The pool's price, once graduated: quote per whole token.
@@ -583,6 +588,7 @@ async function showDetailNow(address) {
     $("d-mcap").textContent = priceText(c, pp * (Number(c.totalSupply) / 10 ** Number(c.tokenDecimals)));
   }
   await refreshWallet();
+  if (open !== shown) return;
   updateQuote();
   showStaking(open).catch((e) => toast(`Holder rewards: ${explain(e)}`, null, true));
   if (!$("detail").open) $("detail").showModal();
@@ -746,6 +752,7 @@ async function refreshWalletNow() {
   // The dialog can close (or show another launch) while this loads: write
   // only to the launch it started for, and stop if it's no longer shown.
   const o = open;
+  if (!o) return; // dialog closed before the refresh started
   const { curve, config: c, keys } = o;
   const me = wallet?.publicKey;
   const [quoteBal, baseBal] = me ? await Promise.all([v3.fetchBalance(conn, me, c.quoteMint), v3.fetchBalance(conn, me, keys.mint)]) : [0n, 0n];
